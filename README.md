@@ -46,8 +46,9 @@ El listado de eventos mantiene los filtros `page`, `limit`, `search`, `isActive`
 | Comando | Verificación |
 | --- | --- |
 | `npm run build` | Compila NestJS y los metadatos de OpenAPI |
-| `npm test` | Pruebas unitarias Jest con mocks de repositorio |
-| `npm run test:e2e` | Autenticación JWT, validación, permisos, CRUD y Swagger vía HTTP con PostgreSQL |
+| `npm test` | Pruebas unitarias Jest con mocks de repositorio y migraciones |
+| `npm run test:migrations` | Ciclo completo de migraciones (`up`, idempotencia, `down`, normalización de roles y restricciones) con PostgreSQL |
+| `npm run test:e2e` | Autenticación JWT, validación, permisos, CRUD, Swagger y migraciones con PostgreSQL |
 | `npm run test:legacy` | Suite Vitest de las etapas anteriores |
 
 Las pruebas E2E leen los parámetros de conexión de `.env` o del entorno. El usuario de PostgreSQL necesita conectarse a la base de mantenimiento `postgres` y crear una base temporal. La suite genera un nombre único, aplica las migraciones y elimina la base al terminar. Se conservan las bases de la aplicación.
