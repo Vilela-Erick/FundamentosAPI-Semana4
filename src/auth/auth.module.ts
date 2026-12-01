@@ -19,10 +19,7 @@ import { UsersModule } from '../users/users.module.js';
       useFactory: (configService: ConfigService) => {
         const expiresIn = configService.get<string>('JWT_EXPIRES_IN') || '1d';
         return {
-          secret: configService.get<string>(
-            'JWT_SECRET',
-            'super_secret_jwt_key_development_only_12345',
-          ),
+          secret: configService.getOrThrow<string>('JWT_SECRET'),
           signOptions: {
             expiresIn: expiresIn as any,
           },

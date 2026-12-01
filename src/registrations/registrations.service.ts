@@ -6,6 +6,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { assertOwner, Role } from '../auth/roles.js';
+import type { Actor } from '../auth/roles.js';
 import { Registration } from './entities/registration.entity.js';
 import { Event } from '../events/entities/event.entity.js';
 import { Attendee } from '../attendees/entities/attendee.entity.js';
@@ -24,7 +26,7 @@ export class RegistrationsService {
     private readonly attendeeRepository: Repository<Attendee>,
   ) {}
 
-  async create(createRegistrationDto: CreateRegistrationDto) {
+  async create(createRegistrationDto: CreateRegistrationDto, actor: Actor) {
     const { eventId, attendeeId } = createRegistrationDto;
 
     const event = await this.eventRepository.findOne({
@@ -43,6 +45,8 @@ export class RegistrationsService {
       throw new NotFoundException(`Attendee with ID ${attendeeId} not found`);
     }
 
+    assertOwner(actor, attendee.userId);
+
     const existingRegistration = await this.registrationRepository.findOne({
       where: {
         eventId,
@@ -57,14 +61,17 @@ export class RegistrationsService {
     }
 
     const registration = this.registrationRepository.create(
-      createRegistrationDto,
+      actor.role === Role.User
+        ? { ...createRegistrationDto, status: 'registered' }
+        : createRegistrationDto,
     );
 
     return this.registrationRepository.save(registration);
   }
 
-  async findAll() {
+  async findAll(actor: Actor) {
     return this.registrationRepository.find({
+      where: actor.role === Role.User ? { attendee: { userId: actor.id } } : {},
       relations: {
         event: true,
         attendee: true,
@@ -72,7 +79,7 @@ export class RegistrationsService {
     });
   }
 
-  async findOne(id: number) {
+  async findOne(id: number, actor: Actor) {
     const registration = await this.registrationRepository.findOne({
       where: { id },
       relations: {
@@ -85,6 +92,7 @@ export class RegistrationsService {
       throw new NotFoundException(`Registration with ID ${id} not found`);
     }
 
+    assertOwner(actor, registration.attendee.userId);
     return registration;
   }
 }

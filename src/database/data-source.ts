@@ -10,7 +10,9 @@ import { User } from '../users/entities/user.entity.js';
 import { InitialSchema1710000001000 } from './migrations/1710000001000-InitialSchema.js';
 import { CreateUsersTable1710000002000 } from './migrations/1710000002000-CreateUsersTable.js';
 
-dotenv.config();
+import { AddRolesAndOwnership1710000003000 } from './migrations/1710000003000-AddRolesAndOwnership.js';
+
+dotenv.config({ quiet: true });
 
 export const dataSourceOptions: DataSourceOptions = {
   type: 'postgres',
@@ -21,7 +23,11 @@ export const dataSourceOptions: DataSourceOptions = {
   database: process.env.DB_DATABASE || 'api_eventos',
   synchronize: false,
   entities: [Organizer, Event, Attendee, Registration, User],
-  migrations: [InitialSchema1710000001000, CreateUsersTable1710000002000],
+  migrations: [
+    InitialSchema1710000001000,
+    CreateUsersTable1710000002000,
+    AddRolesAndOwnership1710000003000,
+  ],
   migrationsTableName: 'migrations',
 };
 

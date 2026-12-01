@@ -1,4 +1,6 @@
-export interface SafeUser {
+import { ApiProperty } from '@nestjs/swagger';
+
+export class SafeUser {
   id: number;
   name: string;
   email: string;
@@ -9,5 +11,6 @@ export interface SafeUser {
 
 export class AuthResponseDto {
   user: SafeUser;
+  @ApiProperty({ example: 'eyJhbGciOiJIUzI1NiJ9.payload.signature' })
   access_token: string;
 }

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 
@@ -6,16 +10,36 @@ import { CreateEventDto } from './dto/create-event.dto.js';
 import { UpdateEventDto } from './dto/update-event.dto.js';
 import { QueryEventsDto } from './dto/query-events.dto.js';
 import { Event } from './entities/event.entity.js';
+import { Organizer } from '../organizers/entities/organizer.entity.js';
+import { assertOwner, Role } from '../auth/roles.js';
+import type { Actor } from '../auth/roles.js';
 
 @Injectable()
 export class EventsService {
   constructor(
     @InjectRepository(Event)
     private readonly eventRepository: Repository<Event>,
+    @InjectRepository(Organizer)
+    private readonly organizers: Repository<Organizer>,
   ) {}
 
-  async create(createEventDto: CreateEventDto) {
-    const event = this.eventRepository.create(createEventDto);
+  async create(createEventDto: CreateEventDto, actor: Actor) {
+    let organizerId = createEventDto.organizerId;
+    if (actor.role === Role.User) {
+      const organizer = await this.organizers.findOneBy({ userId: actor.id });
+      if (!organizer || (organizerId != null && organizer.id !== organizerId)) {
+        throw new ForbiddenException(
+          'Se requiere un perfil de organizador propio',
+        );
+      }
+      organizerId = organizer.id;
+    }
+
+    const event = this.eventRepository.create({
+      ...createEventDto,
+      description: createEventDto.description ?? '',
+      organizerId,
+    });
 
     return await this.eventRepository.save(event);
   }
@@ -86,16 +110,33 @@ export class EventsService {
     return event;
   }
 
-  async update(id: number, updateEventDto: UpdateEventDto) {
+  private async findForWrite(id: number, actor: Actor) {
     const event = await this.findOne(id);
+    if (actor.role === Role.User) {
+      const organizer =
+        event.organizerId === null
+          ? null
+          : await this.organizers.findOneBy({ id: event.organizerId });
+      assertOwner(actor, organizer?.userId ?? null);
+    }
+    return event;
+  }
+
+  async update(id: number, updateEventDto: UpdateEventDto, actor: Actor) {
+    const event = await this.findForWrite(id, actor);
+    if (actor.role === Role.User && updateEventDto.organizerId !== undefined) {
+      throw new ForbiddenException(
+        'Solo la administraci?n puede cambiar el organizador',
+      );
+    }
 
     this.eventRepository.merge(event, updateEventDto);
 
     return await this.eventRepository.save(event);
   }
 
-  async remove(id: number) {
-    const event = await this.findOne(id);
+  async remove(id: number, actor: Actor) {
+    const event = await this.findForWrite(id, actor);
 
     await this.eventRepository.remove(event);
   }

@@ -1,7 +1,4 @@
-import {
-  Injectable,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
 
@@ -9,6 +6,7 @@ import { UsersService } from '../users/users.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { AuthResponseDto, SafeUser } from './dto/auth-response.dto.js';
+import { Role } from './roles.js';
 import { User } from '../users/entities/user.entity.js';
 
 @Injectable()
@@ -20,7 +18,10 @@ export class AuthService {
 
   async register(registerDto: RegisterDto): Promise<AuthResponseDto> {
     // El usuario se crea con contraseña cifrada (bcrypt) en UsersService
-    const user = await this.usersService.create(registerDto);
+    const user = await this.usersService.create({
+      ...registerDto,
+      role: Role.User,
+    });
 
     const safeUser: SafeUser = {
       id: user.id,

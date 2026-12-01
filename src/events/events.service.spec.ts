@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { EventsService } from './events.service.js';
+import { Organizer } from '../organizers/entities/organizer.entity.js';
 import { Event } from './entities/event.entity.js';
 
 describe('EventsService', () => {
@@ -9,6 +10,7 @@ describe('EventsService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: getRepositoryToken(Organizer), useValue: {} },
         EventsService,
         {
           provide: getRepositoryToken(Event),

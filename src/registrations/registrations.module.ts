@@ -1,3 +1,4 @@
+import { AuthModule } from '../auth/auth.module.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -8,7 +9,10 @@ import { Event } from '../events/entities/event.entity.js';
 import { Attendee } from '../attendees/entities/attendee.entity.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Registration, Event, Attendee])],
+  imports: [
+    TypeOrmModule.forFeature([Registration, Event, Attendee]),
+    AuthModule,
+  ],
   controllers: [RegistrationsController],
   providers: [RegistrationsService],
 })

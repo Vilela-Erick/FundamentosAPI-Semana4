@@ -1,3 +1,4 @@
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EventsController } from './events.controller.js';
 import { EventsService } from './events.service.js';
@@ -20,7 +21,10 @@ describe('EventsController', () => {
           },
         },
       ],
-    }).compile();
+    })
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<EventsController>(EventsController);
   });

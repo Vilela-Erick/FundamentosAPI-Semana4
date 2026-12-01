@@ -1,3 +1,4 @@
+import { AuthModule } from '../auth/auth.module.js';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -6,7 +7,7 @@ import { OrganizersService } from './organizers.service.js';
 import { Organizer } from './entities/organizer.entity.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Organizer])],
+  imports: [TypeOrmModule.forFeature([Organizer]), AuthModule],
   controllers: [OrganizersController],
   providers: [OrganizersService],
 })

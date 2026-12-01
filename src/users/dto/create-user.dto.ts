@@ -1,4 +1,12 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
+import {
+  IsIn,
+  IsEmail,
+  IsNotEmpty,
+  ValidateIf,
+  IsString,
+  MinLength,
+} from 'class-validator';
+import { Role } from '../../auth/roles.js';
 
 export class CreateUserDto {
   @IsString()
@@ -13,7 +21,7 @@ export class CreateUserDto {
   @MinLength(6, { message: 'La contraseña debe tener al menos 6 caracteres' })
   password: string;
 
-  @IsString()
-  @IsOptional()
-  role?: string;
+  @IsIn(Object.values(Role))
+  @ValidateIf((_, value) => value !== undefined)
+  role?: Role;
 }

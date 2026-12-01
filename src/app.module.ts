@@ -12,21 +12,30 @@ import { RegistrationsModule } from './registrations/registrations.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 
-export const { ObserveModule, ObserveInstrument } = createObserveModule();
+const { ObserveModule, ObserveInstrument } = createObserveModule();
+const configuration = ConfigModule.forRoot({
+  isGlobal: true,
+  envFilePath: ['.env'],
+});
+const appKey = process.env.OBSERVE_APP_KEY;
+const appSecret = process.env.OBSERVE_APP_SECRET;
+const observe =
+  process.env.NODE_ENV !== 'test' && appKey && appSecret
+    ? ObserveModule.forRoot({ appKey, appSecret, serviceId: 'semana5-server' })
+    : undefined;
+export const appInstrument = observe ? ObserveInstrument : undefined;
 
 @Module({
   imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      envFilePath: ['.env'],
-    }),
+    configuration,
 
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         const isDevelopment =
-          configService.get<string>('NODE_ENV', 'development') === 'development';
+          configService.get<string>('NODE_ENV', 'development') ===
+          'development';
         const syncEnabled =
           configService.get<string>('DB_SYNCHRONIZE') === 'true';
 
@@ -45,11 +54,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       },
     }),
 
-    ObserveModule.forRoot({
-      appKey: 'YOUR_APP_KEY',
-      appSecret: 'YOUR_APP_SECRET',
-      serviceId: 'semana5-server',
-    }),
+    ...(observe ? [observe] : []),
 
     EventsModule,
 

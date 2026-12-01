@@ -1,4 +1,11 @@
-import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
+import {
+  IsInt,
+  IsOptional,
+  Min,
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+} from 'class-validator';
 
 export class CreateOrganizerDto {
   @IsString()
@@ -7,4 +14,9 @@ export class CreateOrganizerDto {
 
   @IsEmail()
   email: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  userId?: number;
 }
