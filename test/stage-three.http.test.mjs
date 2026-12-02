@@ -251,6 +251,21 @@ describe('API HTTP contra PostgreSQL', () => {
       'Feria tecnológica',
     );
     expect(
+      body.components.schemas.EventPageDto.properties.data.example[0].name,
+    ).toBe('Feria tecnológica');
+    expect(
+      body.components.schemas.EventPageMeta.properties.hasNextPage.example,
+    ).toBe(true);
+    expect(
+      body.components.schemas.AuthResponseDto.properties.user.example,
+    ).toMatchObject({
+      email: 'demo@example.test',
+      role: 'user',
+    });
+    expect(body.components.schemas.SafeUser.properties.email.example).toBe(
+      'demo@example.test',
+    );
+    expect(
       body.paths['/events'].get.parameters.map(({ name }) => name),
     ).toEqual(
       expect.arrayContaining([
@@ -262,6 +277,12 @@ describe('API HTTP contra PostgreSQL', () => {
         'order',
       ]),
     );
+    expect(body.paths['/events'].post.responses).toHaveProperty('201');
+    expect(body.paths['/events/{id}'].get.responses).toHaveProperty('200');
+    expect(
+      body.paths['/events'].post.responses['201'].content['application/json']
+        .schema.$ref,
+    ).toBe('#/components/schemas/Event');
     expect(body.paths['/events'].post.responses).toHaveProperty('403');
   });
 });

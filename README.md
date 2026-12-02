@@ -26,7 +26,7 @@ La integración opcional con NestJS Observe se activa al configurar `OBSERVE_APP
   ```
 
 - La API devuelve errores con `statusCode`, `message` y `path`. Las validaciones pueden devolver varios mensajes. Los errores inesperados se registran en el servidor y la respuesta pública usa un mensaje genérico.
-- Swagger documenta autenticación Bearer, DTOs de entrada y salida, filtros, ejemplos y estados de respuesta.
+- Swagger documenta autenticación Bearer, DTOs de entrada y salida, filtros, ejemplos de autenticación y eventos, y estados de respuesta. El contrato JSON está disponible en `/docs-json`.
 
 ## Permisos
 

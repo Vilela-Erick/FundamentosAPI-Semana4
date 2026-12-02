@@ -4,6 +4,7 @@ import {
   ApiTags,
   ApiNotFoundResponse,
   ApiOkResponse,
+  ApiCreatedResponse,
 } from '@nestjs/swagger';
 import { ApiError } from '../http/api-error.filter.js';
 import {
@@ -22,6 +23,7 @@ import { EventsService } from './events.service.js';
 import { CreateEventDto } from './dto/create-event.dto.js';
 import { UpdateEventDto } from './dto/update-event.dto.js';
 import { EventPageDto } from './dto/event-page.dto.js';
+import { Event } from './entities/event.entity.js';
 import { QueryEventsDto } from './dto/query-events.dto.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { Role } from '../auth/roles.js';
@@ -35,6 +37,7 @@ export class EventsController {
 
   @ApiBadRequestResponse({ type: ApiError })
   @ApiConflictResponse({ type: ApiError })
+  @ApiCreatedResponse({ type: Event })
   @Post()
   @Roles(Role.User, Role.Admin)
   create(@Body() createEventDto: CreateEventDto, @CurrentUser() actor: Actor) {
@@ -50,6 +53,7 @@ export class EventsController {
 
   @ApiBadRequestResponse({ type: ApiError })
   @ApiNotFoundResponse({ type: ApiError })
+  @ApiOkResponse({ type: Event })
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.eventsService.findOne(id);
@@ -58,6 +62,7 @@ export class EventsController {
   @ApiBadRequestResponse({ type: ApiError })
   @ApiConflictResponse({ type: ApiError })
   @ApiNotFoundResponse({ type: ApiError })
+  @ApiOkResponse({ type: Event })
   @Patch(':id')
   @Roles(Role.User, Role.Admin)
   update(
