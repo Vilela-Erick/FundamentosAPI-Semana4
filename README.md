@@ -54,3 +54,21 @@ El listado de eventos mantiene los filtros `page`, `limit`, `search`, `isActive`
 Las pruebas E2E leen los parámetros de conexión de `.env` o del entorno. El usuario de PostgreSQL necesita conectarse a la base de mantenimiento `postgres` y crear una base temporal. La suite genera un nombre único, aplica las migraciones y elimina la base al terminar. Se conservan las bases de la aplicación.
 
 La participación de cada integrante se acredita con el historial Git del repositorio.
+
+## URLs
+
+| Servicio | Producción |
+| --- | --- |
+| Cliente | https://coursehub-client.onrender.com |
+| API | https://coursehub-api-20g4.onrender.com/v1 |
+| Swagger | https://coursehub-api-20g4.onrender.com/api/docs |
+| JSON | https://coursehub-api-20g4.onrender.com/api/docs-json |
+
+## Integrantes y Responsabilidades
+
+| Integrante | Responsabilidades | Archivos |
+| --- | --- | --- |
+| Nikolái Molina | Cliente web React, Docker y Compose, CI, documentación y despliegue | `client/`, `compose.yaml`, `.github/workflows/`, `render.yaml` |
+| Erick Vilela | Aviso de demora en el inicio de sesión | `client/src/pages/LoginPage.tsx` |
+| Germán Frías | Servidor de producción por defecto en Swagger | `src/common/configure-swagger.ts` |
+| Diogo Sánchez | URLs de producción y tabla de responsabilidades en el README | `README.md` |
