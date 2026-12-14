@@ -1,13 +1,11 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
-
 import { UsersService } from '../users/users.service.js';
-import { RegisterDto } from './dto/register.dto.js';
+import { CreateUserDto } from '../users/dto/create-user.dto.js';
 import { LoginDto } from './dto/login.dto.js';
-import { AuthResponseDto, SafeUser } from './dto/auth-response.dto.js';
-import { Role } from './roles.js';
-import { User } from '../users/entities/user.entity.js';
+import { UserResponseDto } from '../users/dto/user-response.dto.js';
+import { JwtPayload } from './types/jwt-payload.type.js';
 
 @Injectable()
 export class AuthService {
@@ -16,75 +14,50 @@ export class AuthService {
     private readonly jwtService: JwtService,
   ) {}
 
-  async register(registerDto: RegisterDto): Promise<AuthResponseDto> {
-    // El usuario se crea con contraseña cifrada (bcrypt) en UsersService
-    const user = await this.usersService.create({
-      ...registerDto,
-      role: Role.User,
-    });
-
-    const safeUser: SafeUser = {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
-
-    const token = this.generateToken(user as User);
-
-    return {
-      user: safeUser,
-      access_token: token,
-    };
+  async register(createUserDto: CreateUserDto): Promise<UserResponseDto> {
+    return await this.usersService.create(createUserDto);
   }
 
-  async login(loginDto: LoginDto): Promise<AuthResponseDto> {
-    const user = await this.validateUser(loginDto.email, loginDto.password);
+  private async validateCredentials(email: string, password: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await this.usersService.findByEmailWithPassword(normalizedEmail);
+    const passwordMatches = user
+      ? await bcrypt.compare(password, user.passwordHash)
+      : false;
 
-    const safeUser: SafeUser = {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
-
-    const token = this.generateToken(user);
-
-    return {
-      user: safeUser,
-      access_token: token,
-    };
-  }
-
-  async validateUser(email: string, pass: string): Promise<User> {
-    // Buscamos con la contraseña cifrada para comparar
-    const user = await this.usersService.findByEmailWithPassword(email);
-
-    if (!user) {
+    if (!user || !passwordMatches) {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
-    const isMatch = await bcrypt.compare(pass, user.password);
-    if (!isMatch) {
-      throw new UnauthorizedException('Credenciales inválidas');
-    }
-
-    // Eliminamos la propiedad password para que jamás escape del método
-    delete (user as { password?: string }).password;
-    return user;
+    return {
+      id: user.id,
+      email: user.email,
+      createdAt: user.createdAt,
+      role: user.role,
+    };
   }
 
-  private generateToken(user: User): string {
-    const payload = {
+  async login(
+    loginDto: LoginDto,
+  ): Promise<{ accessToken: string; user: UserResponseDto }> {
+    const user = await this.validateCredentials(loginDto.email, loginDto.password);
+    const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
       role: user.role,
     };
 
-    return this.jwtService.sign(payload);
+    return {
+      accessToken: await this.jwtService.signAsync(payload),
+      user,
+    };
+  }
+
+  async getProfile(userId: number): Promise<UserResponseDto> {
+    const user = await this.usersService.findOne(userId);
+    if (!user) {
+      throw new UnauthorizedException('Usuario no encontrado');
+    }
+    return user;
   }
 }

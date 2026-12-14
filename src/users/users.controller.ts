@@ -1,80 +1,77 @@
 import {
-  ApiBadRequestResponse,
-  ApiConflictResponse,
-  ApiTags,
-  ApiNotFoundResponse,
-} from '@nestjs/swagger';
-import { ApiError } from '../http/api-error.filter.js';
-import {
   Controller,
-  Get,
   Post,
-  Body,
   Patch,
   Param,
-  Delete,
   ParseIntPipe,
+  Body,
+  HttpCode,
+  HttpStatus,
+  UseGuards,
 } from '@nestjs/common';
-
 import { UsersService } from './users.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
-import { UpdateUserDto } from './dto/update-user.dto.js';
+import { UserResponseDto } from './dto/user-response.dto.js';
+import { SetRoleDto } from './dto/set-role.dto.js';
+import { AuthGuard } from '../auth/guards/auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
-import { assertAdmin, assertOwner, Role } from '../auth/roles.js';
-import type { Actor } from '../auth/roles.js';
-import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import { UserRole } from './user-role.enum.js';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+  ApiUnauthorizedResponse,
+  ApiConflictResponse,
+} from '@nestjs/swagger';
 
+@Controller({ path: 'users', version: '1' })
 @ApiTags('Usuarios')
-@Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @ApiBadRequestResponse({ type: ApiError })
-  @ApiConflictResponse({ type: ApiError })
   @Post()
-  @Roles(Role.Admin)
-  create(@Body() createUserDto: CreateUserDto) {
-    return this.usersService.create(createUserDto);
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Crear una cuenta de usuario con rol estudiante.' })
+  @ApiBody({ type: CreateUserDto })
+  @ApiCreatedResponse({ description: 'Usuario creado.', type: UserResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Correo o contraseña no cumplen la validación.',
+  })
+  @ApiConflictResponse({ description: 'El correo ya está registrado.' })
+  async create(@Body() createUserDto: CreateUserDto): Promise<UserResponseDto> {
+    return await this.usersService.create(createUserDto);
   }
 
-  @Roles(Role.Admin)
-  @Get()
-  findAll() {
-    return this.usersService.findAll();
-  }
-
-  @Roles(Role.User, Role.Admin)
-  @ApiBadRequestResponse({ type: ApiError })
-  @ApiNotFoundResponse({ type: ApiError })
-  @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number, @CurrentUser() actor: Actor) {
-    assertOwner(actor, id);
-    return this.usersService.findById(id);
-  }
-
-  @Roles(Role.User, Role.Admin)
-  @ApiBadRequestResponse({ type: ApiError })
-  @ApiConflictResponse({ type: ApiError })
-  @ApiNotFoundResponse({ type: ApiError })
-  @Patch(':id')
-  update(
+  @Patch(':id/role')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Cambiar el rol de una cuenta (solo administrador).',
+  })
+  @ApiParam({ name: 'id', type: Number, example: 1 })
+  @ApiBody({ type: SetRoleDto })
+  @ApiOkResponse({ description: 'Rol actualizado.', type: UserResponseDto })
+  @ApiBadRequestResponse({
+    description: 'El identificador o rol no son válidos.',
+  })
+  @ApiUnauthorizedResponse({ description: 'Falta un JWT válido.' })
+  @ApiForbiddenResponse({
+    description: 'Solo un administrador puede cambiar roles.',
+  })
+  @ApiNotFoundResponse({ description: 'El usuario no existe.' })
+  setRole(
     @Param('id', ParseIntPipe) id: number,
-    @Body() updateUserDto: UpdateUserDto,
-    @CurrentUser() actor: Actor,
-  ) {
-    assertOwner(actor, id);
-    if (updateUserDto.role !== undefined) {
-      assertAdmin(actor);
-    }
-    return this.usersService.update(id, updateUserDto);
-  }
-
-  @Roles(Role.User, Role.Admin)
-  @ApiBadRequestResponse({ type: ApiError })
-  @ApiNotFoundResponse({ type: ApiError })
-  @Delete(':id')
-  remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() actor: Actor) {
-    assertOwner(actor, id);
-    return this.usersService.remove(id);
+    @Body() dto: SetRoleDto,
+  ): Promise<UserResponseDto> {
+    return this.usersService.setRole(id, dto.role);
   }
 }

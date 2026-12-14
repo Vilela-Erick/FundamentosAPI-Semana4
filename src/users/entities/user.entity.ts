@@ -1,38 +1,32 @@
 import {
   Entity,
-  Check,
   PrimaryGeneratedColumn,
   Column,
   CreateDateColumn,
-  UpdateDateColumn,
+  OneToMany,
 } from 'typeorm';
-import { ApiHideProperty } from '@nestjs/swagger';
 import { Exclude } from 'class-transformer';
-import { Role } from '../../auth/roles.js';
+import { UserRole } from '../user-role.enum.js';
+import { Course } from '../../courses/entities/course.entity.js';
 
 @Entity('users')
-@Check('CHK_users_role', "role IN ('user', 'admin')")
 export class User {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column()
-  name: string;
-
   @Column({ unique: true })
   email: string;
 
-  @Column({ select: false })
   @Exclude()
-  @ApiHideProperty()
-  password: string;
+  @Column({ name: 'password_hash', select: false })
+  passwordHash: string;
 
-  @Column({ type: 'varchar', default: Role.User })
-  role: Role;
-
-  @CreateDateColumn()
+  @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
-  @UpdateDateColumn()
-  updatedAt: Date;
+  @Column({ type: 'enum', enum: UserRole, default: UserRole.STUDENT })
+  role: UserRole;
+
+  @OneToMany(() => Course, (course) => course.createdBy)
+  courses: Course[];
 }

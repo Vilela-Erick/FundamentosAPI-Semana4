@@ -1,81 +1,100 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AuthService } from './auth.service.js';
+import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import bcrypt from 'bcryptjs';
+import { AuthService } from './auth.service.js';
+import { UsersService } from '../users/users.service.js';
 
 describe('AuthService', () => {
-  let authService: AuthService;
-  let mockUsersService: any;
-  let mockJwtService: any;
+  let service: AuthService;
+  let usersService: {
+    create: any;
+    findByEmailWithPassword: any;
+  };
+  let jwtService: {
+    signAsync: any;
+  };
 
-  beforeEach(() => {
-    mockUsersService = {
+  beforeEach(async () => {
+    usersService = {
       create: vi.fn(),
       findByEmailWithPassword: vi.fn(),
-      findById: vi.fn(),
     };
-    mockJwtService = {
-      sign: vi.fn().mockReturnValue('mocked.jwt.token'),
+    jwtService = {
+      signAsync: vi.fn().mockResolvedValue('mocked-jwt-token'),
     };
-    authService = new AuthService(mockUsersService, mockJwtService);
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        {
+          provide: UsersService,
+          useValue: usersService,
+        },
+        {
+          provide: JwtService,
+          useValue: jwtService,
+        },
+      ],
+    }).compile();
+
+    service = module.get<AuthService>(AuthService);
   });
 
-  it('debe registrar un usuario y retornar token sin exponer contraseña', async () => {
-    mockUsersService.create.mockResolvedValue({
-      id: 1,
-      name: 'User 1',
-      email: 'user1@test.com',
-      role: 'user',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-
-    const result = await authService.register({
-      name: 'User 1',
-      email: 'user1@test.com',
-      password: 'mypassword',
-    });
-
-    expect(result.access_token).toBe('mocked.jwt.token');
-    expect(result.user.email).toBe('user1@test.com');
-    expect((result.user as any).password).toBeUndefined();
+  it('should be defined', () => {
+    expect(service).toBeDefined();
   });
 
-  it('debe iniciar sesión con credenciales correctas', async () => {
-    const hashedPassword = await bcrypt.hash('correctPassword', 10);
-    mockUsersService.findByEmailWithPassword.mockResolvedValue({
-      id: 1,
-      name: 'User 1',
-      email: 'user1@test.com',
-      password: hashedPassword,
-      role: 'user',
-      createdAt: new Date(),
-      updatedAt: new Date(),
+  describe('login', () => {
+    it('should throw UnauthorizedException if user is not found', async () => {
+      usersService.findByEmailWithPassword.mockResolvedValue(null);
+
+      await expect(
+        service.login({ email: 'inexistente@example.com', password: 'password123' }),
+      ).rejects.toThrow(UnauthorizedException);
     });
 
-    const result = await authService.login({
-      email: 'user1@test.com',
-      password: 'correctPassword',
+    it('should throw UnauthorizedException if password does not match', async () => {
+      const hash = await bcrypt.hash('correctPassword', 10);
+      usersService.findByEmailWithPassword.mockResolvedValue({
+        id: 1,
+        email: 'test@example.com',
+        passwordHash: hash,
+        createdAt: new Date(),
+      });
+
+      await expect(
+        service.login({ email: 'test@example.com', password: 'wrongPassword' }),
+      ).rejects.toThrow(UnauthorizedException);
     });
 
-    expect(result.access_token).toBe('mocked.jwt.token');
-    expect((result.user as any).password).toBeUndefined();
-  });
+    it('should return accessToken and safe user info on valid credentials', async () => {
+      const hash = await bcrypt.hash('correctPassword', 10);
+      const createdAt = new Date();
+      usersService.findByEmailWithPassword.mockResolvedValue({
+        id: 1,
+        email: 'test@example.com',
+        passwordHash: hash,
+        createdAt,
+      });
 
-  it('debe lanzar UnauthorizedException ante contraseña incorrecta', async () => {
-    const hashedPassword = await bcrypt.hash('correctPassword', 10);
-    mockUsersService.findByEmailWithPassword.mockResolvedValue({
-      id: 1,
-      name: 'User 1',
-      email: 'user1@test.com',
-      password: hashedPassword,
+      const result = await service.login({
+        email: 'test@example.com',
+        password: 'correctPassword',
+      });
+
+      expect(jwtService.signAsync).toHaveBeenCalledWith({
+        sub: 1,
+        email: 'test@example.com',
+      });
+      expect(result).toEqual({
+        accessToken: 'mocked-jwt-token',
+        user: {
+          id: 1,
+          email: 'test@example.com',
+          createdAt,
+        },
+      });
     });
-
-    await expect(
-      authService.login({
-        email: 'user1@test.com',
-        password: 'wrongPassword',
-      }),
-    ).rejects.toThrow(UnauthorizedException);
   });
 });

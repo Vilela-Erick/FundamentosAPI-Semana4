@@ -1,76 +1,90 @@
-import { Module } from '@nestjs/common';
-import { createObserveModule } from '@nestjs/observe';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import Joi from 'joi';
 
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
-import { EventsModule } from './events/events.module.js';
-import { OrganizersModule } from './organizers/organizers.module.js';
-import { AttendeesModule } from './attendees/attendees.module.js';
-import { RegistrationsModule } from './registrations/registrations.module.js';
+import { WelcomeController } from './welcome.controller.js';
+import { WelcomeService } from './welcome.service.js';
+import { CoursesModule } from './courses/courses.module.js';
+import { StudentsModule } from './students/students.module.js';
+import { EnrollmentsModule } from './enrollments/enrollments.module.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
-
-const { ObserveModule, ObserveInstrument } = createObserveModule();
-const configuration = ConfigModule.forRoot({
-  isGlobal: true,
-  envFilePath: ['.env'],
-});
-const appKey = process.env.OBSERVE_APP_KEY;
-const appSecret = process.env.OBSERVE_APP_SECRET;
-const observe =
-  process.env.NODE_ENV !== 'test' && appKey && appSecret
-    ? ObserveModule.forRoot({ appKey, appSecret, serviceId: 'semana5-server' })
-    : undefined;
-export const appInstrument = observe ? ObserveInstrument : undefined;
+import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
+import { APP_GUARD } from '@nestjs/core';
+import { RequestLoggerMiddleware } from './common/middleware/request-logger.middleware.js';
+import { InitialSchema1700000000000 } from './database/migrations/1700000000000-InitialSchema.js';
+import { DemoSeedService } from './database/demo-seed.service.js';
 
 @Module({
   imports: [
-    configuration,
-
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validationSchema: Joi.object({
+        NODE_ENV: Joi.string()
+          .valid('development', 'test', 'production')
+          .default('development'),
+        PORT: Joi.number().port().default(3000),
+        DB_HOST: Joi.string().required(),
+        DB_PORT: Joi.number().port().default(5432),
+        DB_NAME: Joi.string().required(),
+        DB_USER: Joi.string().required(),
+        DB_PASSWORD: Joi.string().allow('').required(),
+        JWT_SECRET: Joi.string().min(32).required(),
+        JWT_EXPIRES_IN: Joi.string().default('15m'),
+        CORS_ORIGINS: Joi.string().default('http://localhost:5173'),
+        PUBLIC_API_URL: Joi.string().uri().optional().allow(''),
+        DEMO_SEED_PASSWORD: Joi.string().min(8).optional().allow(''),
+      }),
+    }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 20 }]),
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => {
-        const isDevelopment =
-          configService.get<string>('NODE_ENV', 'development') ===
-          'development';
-        const syncEnabled =
-          configService.get<string>('DB_SYNCHRONIZE') === 'true';
+      useFactory: (config: ConfigService) => {
+        const nodeEnv = config.getOrThrow<string>('NODE_ENV');
+        const database = config.getOrThrow<string>('DB_NAME');
+        if (nodeEnv === 'test' && !/_test$/i.test(database)) {
+          throw new Error(
+            'NODE_ENV=test requires a database name ending in "_test".',
+          );
+        }
 
         return {
-          type: 'postgres',
-          host: configService.get<string>('DB_HOST', 'localhost'),
-          port: Number(configService.get<number>('DB_PORT', 5432)),
-          username: configService.get<string>('DB_USERNAME', 'postgres'),
-          password: configService.get<string>('DB_PASSWORD', ''),
-          database: configService.get<string>('DB_DATABASE', 'api_eventos'),
+          type: 'postgres' as const,
+          host: config.getOrThrow<string>('DB_HOST'),
+          port: config.getOrThrow<number>('DB_PORT'),
+          username: config.getOrThrow<string>('DB_USER'),
+          password: config.getOrThrow<string>('DB_PASSWORD'),
+          database,
           autoLoadEntities: true,
-          // En entrega/producción synchronize nunca debe estar activo;
-          // sólo se permite si NODE_ENV=development Y DB_SYNCHRONIZE=true explícitamente.
-          synchronize: isDevelopment && syncEnabled,
+          synchronize: ['development', 'test'].includes(nodeEnv),
+          migrations: [InitialSchema1700000000000],
+          migrationsRun: nodeEnv === 'production',
         };
       },
     }),
-
-    ...(observe ? [observe] : []),
-
-    EventsModule,
-
-    OrganizersModule,
-
-    AttendeesModule,
-
-    RegistrationsModule,
-
+    CoursesModule,
+    StudentsModule,
+    EnrollmentsModule,
     UsersModule,
-
     AuthModule,
   ],
-
-  controllers: [AppController],
-
-  providers: [AppService],
+  controllers: [AppController, WelcomeController],
+  providers: [
+    AppService,
+    WelcomeService,
+    DemoSeedService,
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(RequestLoggerMiddleware).forRoutes('*');
+  }
+}

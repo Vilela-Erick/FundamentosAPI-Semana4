@@ -1,27 +1,24 @@
-import {
-  IsIn,
-  IsEmail,
-  IsNotEmpty,
-  ValidateIf,
-  IsString,
-  MinLength,
-} from 'class-validator';
-import { Role } from '../../auth/roles.js';
+import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { Transform } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateUserDto {
-  @IsString()
-  @IsNotEmpty()
-  name: string;
-
-  @IsEmail()
-  @IsNotEmpty()
+  @ApiProperty({
+    example: 'ana@example.com',
+    description: 'Se normaliza a minúsculas.',
+  })
+  @IsEmail(
+    {},
+    { message: 'El correo electrónico ingresado no tiene un formato válido' },
+  )
+  @IsNotEmpty({ message: 'El correo electrónico es obligatorio' })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   email: string;
 
-  @IsString()
-  @MinLength(6, { message: 'La contraseña debe tener al menos 6 caracteres' })
+  @ApiProperty({ example: 'PasswordSegura123!', minLength: 8 })
+  @IsString({ message: 'La contraseña debe ser una cadena de texto' })
+  @MinLength(8, { message: 'La contraseña debe tener al menos 8 caracteres' })
   password: string;
-
-  @IsIn(Object.values(Role))
-  @ValidateIf((_, value) => value !== undefined)
-  role?: Role;
 }
