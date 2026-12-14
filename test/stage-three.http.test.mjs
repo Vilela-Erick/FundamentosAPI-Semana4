@@ -237,6 +237,38 @@ describe('API HTTP contra PostgreSQL', () => {
     expect(list.body.map(({ id }) => id)).toEqual([registration.id]);
   });
 
+  it('devuelve 403 al intentar editar el perfil de otro asistente', async () => {
+    const another = await api
+      .post('/auth/register')
+      .send(account('other-student'))
+      .expect(201);
+    const anotherToken = another.body.access_token;
+    const attendee = await api
+      .post('/attendees')
+      .set('Authorization', bearer(anotherToken))
+      .send({
+        name: 'Asistente ajeno',
+        email: 'other-attendee@example.com',
+      })
+      .expect(201);
+
+    const denied = await api
+      .patch('/attendees/' + attendee.body.id)
+      .set('Authorization', bearer(userToken))
+      .send({ name: 'Perfil modificado' })
+      .expect(403);
+
+    expect(denied.body).toMatchObject({
+      statusCode: 403,
+      path: '/attendees/' + attendee.body.id,
+    });
+    const unchanged = await api
+      .get('/attendees/' + attendee.body.id)
+      .set('Authorization', bearer(anotherToken))
+      .expect(200);
+    expect(unchanged.body.name).toBe('Asistente ajeno');
+  });
+
   it('publica Swagger con Bearer, DTOs, filtros y errores documentados', async () => {
     await api.get('/docs/').expect(200);
     const { body } = await api.get('/docs-json').expect(200);
